@@ -20,11 +20,13 @@
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric}
 \usepackage[hidelinks]{hyperref}
 
+
 \definecolor{uteqBlue}{HTML}{0E3F7E}
 \definecolor{uteqMid}{HTML}{1E5AA8}
 \definecolor{uteqTeal}{HTML}{2E86A1}
 \definecolor{uteqGreen}{HTML}{4FAE60}
 \definecolor{uteqAmber}{HTML}{F2A413}
+
 
 \pagestyle{fancy}
 \fancyhf{}
@@ -39,6 +41,7 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
+
 \newtcolorbox{casoBox}[1][]{
 	enhanced, breakable, colback=uteqBlue!4, colframe=uteqBlue,
 	fonttitle=\bfseries, title={#1}, arc=2pt, boxrule=0.8pt
@@ -52,10 +55,13 @@
 	fonttitle=\bfseries\small, title={Respuesta #1}, arc=2pt, boxrule=0.8pt,
 	borderline west={3pt}{0pt}{uteqGreen}
 }
+
 \newcommand{\guia}[1]{\leavevmode{\color{gray}\itshape #1}}
+
 \newcommand{\inciso}[2]{\par\needspace{24\baselineskip}\medskip{\color{uteqBlue}\large\bfseries #1)}\hspace{0.4em}{\color{uteqMid}\bfseries (#2)}\hspace{0.5em}}
 
 \begin{document}
+
 
 \begin{center}
 	{\color{uteqBlue}\Large\bfseries Universidad Técnica Estatal de Quevedo}\\[2pt]
@@ -89,6 +95,7 @@
 	\end{itemize}
 \end{instruccionBox}
 
+
 \section*{\color{uteqBlue}Pregunta 1 \normalsize\color{uteqMid}(decisión de arquitectura distribuida, 10/10)}
 
 \begin{casoBox}[Caso: AguaClara]
@@ -104,6 +111,7 @@
 		\item La empresa tiene 3 desarrolladores y presupuesto para 3 servidores.
 	\end{itemize}
 \end{casoBox}
+
 
 \inciso{a}{3,0/10} Compara cuatro opciones de arquitectura distribuida con los datos de AguaClara: monolito modular, arquitectura orientada a servicios (SOA), microservicios con comunicación síncrona (REST o gRPC) y microservicios con cola de mensajes (arquitectura orientada a eventos). En cada celda indica si la opción resuelve, empeora o no cambia el problema de esa fila, y por qué en pocas palabras. Luego elige una opción, o una combinación, y explica por qué descartas las demás con al menos dos datos del caso.
 
@@ -174,6 +182,7 @@
 	\end{itemize}
 \end{respuesta}
 
+
 \inciso{b}{1,5/10} Dibuja los componentes de la opción que elegiste y cómo se comunican. Distingue con líneas distintas la comunicación síncrona de la asíncrona, e indica qué funciones del caso separas y cuáles dejas juntas.
 
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
@@ -225,6 +234,7 @@
 	\renewcommand{\arraystretch}{1}
 \end{respuesta}
 
+
 \inciso{c}{2,5/10} Para cada interacción decide si la comunicación será \textbf{síncrona} (REST o gRPC) o \textbf{asíncrona}. Si es asíncrona, indica si usarías una \textbf{cola de mensajes} (por ejemplo, RabbitMQ) o un \textbf{registro de eventos} (por ejemplo, Kafka). Explica qué pasa si el receptor está caído en ese momento y justifica cada decisión con un dato del caso.
 
 \begin{respuesta}[c.1 -- Síncrono o asíncrono en cada interacción]
@@ -259,6 +269,7 @@
 	Lo que pierdo: no tengo el historial de eventos. Si mañana aparece un servicio nuevo que quiera las lecturas viejas, hay que cargárselas desde la base.
 \end{respuesta}
 
+
 \inciso{d}{1,75/10} Propón cómo empaquetar y levantar el sistema con \textbf{Docker y Docker Compose} en los 3 servidores disponibles. Indica qué contenedores tendrías (incluido el bróker de mensajes, si lo usas), cuáles comparten red y cuáles tienen volumen persistente, y en qué servidor iría cada grupo de contenedores. Justifica la distribución con dos problemas del caso: que el portal no afecte al envío de lecturas, y que al actualizar un servicio no se pierdan datos.
 
 \begin{respuesta}[d.1 -- Contenedores y su ubicación]
@@ -290,18 +301,21 @@
 	\textbf{Cómo actualizo un servicio sin perder datos:} bajo la imagen nueva y recreo solo ese contenedor; los demás siguen arriba, y ya no se para todo una hora. Los datos no viven en el contenedor sino en volúmenes (las dos bases y RabbitMQ), así que recrearlo no los borra. Mientras el servicio reinicia, sus mensajes esperan en colas guardadas en disco y se procesan cuando vuelve. Si el que reinicia es Lecturas, las tabletas guardan y reenvían. Con eso no se repite lo del día de lecturas perdido. Antes de tocar una base saco una copia del volumen.
 \end{respuesta}
 
+
 \inciso{e}{1,25/10, Unidad I} Cuando un lecturista pierde la señal durante 60 minutos, el sistema queda dividido en dos partes que no se comunican. Decide qué debe priorizar el sistema en ese momento: \textbf{seguir registrando lecturas}, aunque la sede central vea datos desactualizados (disponibilidad), o \textbf{rechazar registros} hasta que vuelva la conexión (consistencia). Justifica tu decisión con el modelo CAP. Explica cómo se pondrían de acuerdo los datos cuando vuelva la conexión, por ejemplo qué pasa si la lectura del mismo medidor se registró dos veces.
 
 \begin{respuesta}[e -- Decisión según el modelo CAP]
-	\textbf{Mi sistema prioriza:} \guia{disponibilidad (AP) / consistencia (CP).}\\
-	\textbf{Justificación con el modelo CAP y los datos del caso:} \guia{...}
-	\vspace{1.0cm}
+	\textbf{Mi sistema prioriza:} disponibilidad (AP).\\
+	\textbf{Justificación con el modelo CAP y los datos del caso:} el modelo CAP dice que cuando hay una partición no se puede tener consistencia y disponibilidad a la vez. En AguaClara la partición no es rara: la señal se va varias veces al día, de 15 a 60 minutos. Si eligiera consistencia, el lecturista tendría que quedarse parado hasta una hora frente a los medidores, y con 18\,000 lecturas al día entre 12 personas eso son unas 190 lecturas que no se toman por cada hora de corte. A cambio, la sede ve datos atrasados un rato, y eso casi no cuesta: las lecturas se toman del 20 al 27 y las planillas vencen del 1 al 5, así que hay días de sobra para que los datos se igualen (consistencia eventual). Y una lectura es un dato nuevo que se agrega, no un cambio sobre algo que otro está editando.
 
-	\textbf{Cómo se reconcilian los datos al volver la conexión:} \guia{...}
-	\vspace{1.0cm}
+	\textbf{Cómo se reconcilian los datos al volver la conexión:} la tableta envía sola todo lo pendiente. El servidor revisa cada lectura por medidor y mes:
+	\begin{itemize}[leftmargin=*,itemsep=2pt]
+		\item Si no existía, la guarda.
+		\item Si llega la misma otra vez (un reenvío), contesta que ya la tiene y no la duplica.
+		\item Si hay dos lecturas distintas del mismo medidor en el mismo mes y el valor coincide, deja una. Si el valor es distinto, no decide solo por la hora, porque los relojes de las tabletas pueden no estar iguales: guarda las dos y la marca para que un supervisor la revise antes de calcular la planilla.
+	\end{itemize}
 
-	\textbf{Cómo evito que una lectura quede registrada dos veces:} \guia{...}
-	\vspace{0.8cm}
+	\textbf{Cómo evito que una lectura quede registrada dos veces:} la tableta le pone a cada lectura un identificador único en el momento de tomarla, y lo manda igual en cada reintento. El servidor guarda ese identificador y, si lo vuelve a ver, no inserta nada. La base también tiene una regla de una sola lectura válida por medidor y mes. La tableta borra la lectura de su cola solo cuando el servidor confirma que la recibió.
 \end{respuesta}
 
 \end{document}

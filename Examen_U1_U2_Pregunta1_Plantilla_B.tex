@@ -109,17 +109,46 @@
 
 \begin{respuesta}[a.1 -- Tabla comparativa]
 	{\small
-	\renewcommand{\arraystretch}{1.7}
-	\begin{tabularx}{\linewidth}{@{}L{3.3cm}YYYY@{}}
+	\renewcommand{\arraystretch}{1.25}
+	\begin{tabularx}{\linewidth}{@{}L{2.5cm}YYYY@{}}
 		\toprule
 		\textbf{Criterio del caso} & \textbf{Monolito modular} & \textbf{SOA (servicios)} & \textbf{Microservicios síncronos} & \textbf{Microservicios con cola de mensajes} \\
 		\midrule
-		Portal saturado que bloquea el envío de lecturas & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Pasarela de pagos que tarda hasta 25 s & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Pérdida de señal de 15 a 60 min & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Actualizar sin detener el sistema & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Equipo de 3 desarrolladores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Costo de operación con 3 servidores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Portal saturado que bloquea el envío de lecturas &
+		No cambia. Un solo proceso y una sola base: las consultas del 1 al 5 siguen frenando a las tabletas. &
+		Resuelve a medias. Se separan, pero todo pasa por el mismo bus y ahí se atasca. &
+		Resuelve. Lecturas corre en otro proceso y otro servidor. &
+		Resuelve. Lecturas deja el mensaje en la cola y contesta; el portal no la toca. \\
+		\addlinespace
+		Pasarela de pagos que tarda hasta 25 s &
+		No cambia. El hilo espera 25 s en el mismo proceso que calcula planillas. &
+		No cambia. La llamada por el bus sigue siendo pedir y esperar. &
+		A medias. Planillas ya no se detiene, pero el portal espera 25 s por cada pago. &
+		Resuelve. El portal deja el pedido y contesta «en proceso»; otro servicio espera los 25 s. \\
+		\addlinespace
+		Pérdida de señal de 15 a 60 min &
+		No cambia. El corte está entre la tableta y el servidor. &
+		No cambia. Igual que el monolito. &
+		No cambia. REST necesita a los dos conectados a la vez. &
+		A medias. La cola del servidor no llega a la tableta: hace falta una cola local en ella. \\
+		\addlinespace
+		Actualizar sin detener el sistema &
+		No cambia. Un solo desplegable: se para todo una hora. &
+		A medias. Se cambia un servicio, pero tocar el bus para a todos. &
+		A medias. Lo que llega mientras el servicio reinicia, falla. &
+		Resuelve. Los mensajes esperan en la cola mientras reinicia; no se pierde el día de lecturas. \\
+		\addlinespace
+		Equipo de 3 desarrolladores &
+		Resuelve. Un repositorio y un despliegue. &
+		Empeora. El bus pide a alguien que lo administre. &
+		Empeora si son 5 servicios para 3 personas. &
+		Empeora un poco. Hay que aprender y vigilar el bróker. \\
+		\addlinespace
+		Costo de operación con 3 servidores &
+		Resuelve. Cabe en 1 servidor y sobran 2. &
+		Empeora. El bus ocupa un servidor de los 3. &
+		No cambia. Cabe en los 3 con Docker. &
+		No cambia. Cabe en los 3; el bróker comparte servidor. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -127,14 +156,22 @@
 \end{respuesta}
 
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
-	\textbf{Opción elegida (o combinación):} \guia{...}
-	\vspace{0.8cm}
+	\textbf{Opción elegida (o combinación):} microservicios con cola de mensajes, pero pocos: 4 servicios (Lecturas, Facturación, Portal, Pagos y Notificaciones) con RabbitMQ en medio. Dejo REST solo donde el ciudadano necesita la respuesta en el momento, que es la consulta de deuda.
 
-	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} \guia{...}
-	\vspace{1.6cm}
+	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):}
+	\begin{itemize}[leftmargin=*,itemsep=2pt]
+		\item \textit{Monolito modular:} es lo más cómodo para 3 desarrolladores, pero no arregla lo que más daño hace. Del 1 al 5 el portal seguiría dejando sin recursos a las tabletas, y cada actualización seguiría parando todo una hora, que fue como se perdió un día de lecturas de un sector.
+		\item \textit{SOA:} separa las funciones, pero las une con un bus central. Ese bus ocuparía uno de los 3 servidores y sería una pieza más que 3 personas tienen que administrar. Tampoco quita la espera de 25 s de la pasarela, porque la llamada sigue siendo pedir y esperar.
+		\item \textit{Microservicios síncronos:} separan el portal de las lecturas, pero el pago queda como una cadena portal, pagos, pasarela que espera hasta 25 s. Si la pasarela no responde, el portal se cuelga igual que hoy. Y al actualizar un servicio, las lecturas que llegan en ese rato se pierden.
+	\end{itemize}
 
-	\textbf{Qué pierdo al elegir esta opción:} \guia{...}
-	\vspace{0.8cm}
+	\textbf{Qué pierdo al elegir esta opción:}
+	\begin{itemize}[leftmargin=*,itemsep=2pt]
+		\item La deuda ya no se actualiza al instante. Después de pagar pasan unos segundos hasta que Facturación procesa el evento, y el ciudadano puede ver por un momento la deuda vieja.
+		\item Hay más cosas que operar para 3 personas: 4 servicios, el bróker y 2 bases. Por eso no hago 5 servicios y junto pagos con notificaciones.
+		\item RabbitMQ va en un solo nodo, porque no hay servidores para un clúster. Si ese servidor se cae, no entran lecturas hasta que vuelva. Lo aguanto porque las tabletas guardan las lecturas.
+		\item Un mensaje puede llegar dos veces, así que cada servicio tiene que reconocer los repetidos. Un error ya no se ve en un solo registro: hay que seguirlo entre servicios.
+	\end{itemize}
 \end{respuesta}
 
 \inciso{b}{1,5/10} Dibuja los componentes de la opción que elegiste y cómo se comunican. Distingue con líneas distintas la comunicación síncrona de la asíncrona, e indica qué funciones del caso separas y cuáles dejas juntas.
